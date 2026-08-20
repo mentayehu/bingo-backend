@@ -3,235 +3,139 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Beto Bingo Online</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <title>Bingo Game & Admin Panel</title>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-        body { background-color: #0d061a; color: #ffffff; padding: 15px; padding-bottom: 80px; text-align: center; }
-        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-        .btn { background: #f39c12; color: #000; border: none; padding: 10px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; }
-        .btn-support { background: #0088cc; color: #fff; }
-        .balance { background: #2e1d52; color: #ffca28; padding: 8px 12px; border-radius: 20px; font-weight: bold; border: 1px solid #ffca28; }
-        .section { display: none; }
-        .active-section { display: block; }
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
-        .modal-content { background: #1a0f30; padding: 20px; border-radius: 12px; width: 90%; max-width: 350px; border: 1px solid #f39c12; }
-        input, select { width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #2e1d52; background: #0d061a; color: #fff; text-align: center; font-size: 15px; }
-        .bingo-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 320px; margin: 15px auto; background: #1a0f30; padding: 10px; border-radius: 10px; }
-        .cell { background: #2e1d52; color: #fff; padding: 12px 0; font-weight: bold; border-radius: 5px; cursor: pointer; font-size: 14px; }
-        .cell.header { background: #f39c12; color: #000; }
-        .cell.marked { background: #2ecc71 !important; color: #000; transform: scale(1.05); }
-        .cell.free { background: #e74c3c; color: #fff; font-size: 11px; }
-        .called-number { font-size: 48px; color: #ffca28; font-weight: bold; margin: 15px 0; }
-        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #120826; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #2e1d52; }
-        .nav-item { color: #aaa; font-size: 12px; cursor: pointer; }
+        body { font-family: Arial, sans-serif; background: #121212; color: #fff; text-align: center; margin: 0; padding: 20px; }
+        .card { background: #1e1e1e; padding: 20px; border-radius: 10px; max-width: 400px; margin: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        input, button { width: 90%; padding: 10px; margin: 8px 0; border-radius: 5px; border: none; }
+        button { background: #ff9800; color: #fff; font-weight: bold; cursor: pointer; }
+        button:hover { background: #e68a00; }
+        .hidden { display: none; }
+        .admin-box { background: #2a2a2a; border: 1px solid #ff9800; margin-top: 20px; padding: 15px; border-radius: 8px; }
     </style>
 </head>
 <body>
 
-    <div class="header">
-        <button class="btn" onclick="openWallet()">💰 ዴፖዚት</button>
-        <button class="btn btn-support" onclick="openSupport()">🎧 ሳፖርት</button>
-        <div class="balance" id="balance-display">ETB 0.00</div>
+    <!-- 1. AUTH SECTION (Login / Register) -->
+    <div id="auth-section" class="card">
+        <h2>ቢንጎ ጨዋታ (Login)</h2>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">ግባ (Login)</button>
+        <button onclick="register()" style="background:#4caf50;">አዲስ አካውንት ክፈት (Register)</button>
     </div>
 
-    <!-- 1. Stake Selection -->
-    <div id="home-section" class="section active-section">
-        <h2>ጨዋታ ይምረጡ</h2><br>
-        <button class="btn" style="width: 100%; padding: 15px; margin-bottom: 10px;" onclick="selectStake(10)">10 Birr Stake</button>
-        <button class="btn" style="width: 100%; padding: 15px; margin-bottom: 10px;" onclick="selectStake(20)">20 Birr Stake</button>
-        <button class="btn" style="width: 100%; padding: 15px; margin-bottom: 10px;" onclick="selectStake(50)">50 Birr Stake</button>
-        <button class="btn" style="width: 100%; padding: 15px;" onclick="selectStake(100)">100 Birr Stake</button>
+    <!-- 2. PLAYER DASHBOARD -->
+    <div id="player-section" class="card hidden">
+        <h3 id="welcome-msg">እንኳን ደህና መጡ!</h3>
+        <p>ቀሪ ሂሳብ፦ <span id="user-balance" style="color:#4caf50; font-weight:bold;">0</span> ETB</p>
+        <hr>
+        <h4>ጨዋታ ይምረጡ</h4>
+        <button onclick="playGame(10)">10 Birr Stake</button>
+        <button onclick="playGame(20)">20 Birr Stake</button>
+        <button onclick="logout()" style="background:#f44336;">ውጣ (Logout)</button>
     </div>
 
-    <!-- 2. Cartela Selection (1 - 200) -->
-    <div id="cartela-section" class="section">
-        <h2>ካርቴላ ይምረጡ (1 - 200)</h2>
-        <div style="display: flex; gap: 10px; justify-content: center; align-items: center; margin: 15px 0;">
-            <label>ቁጥር፦</label>
-            <input type="number" id="card-num-input" min="1" max="200" value="3" style="width: 90px; margin: 0;">
-            <button class="btn" onclick="fetchCartela()">ክፈት</button>
-        </div>
-
-        <div id="cartela-display">
-            <h3 id="cartela-title" style="color:#2ecc71;"></h3>
-            <div class="bingo-board" id="board"></div>
-            <button class="btn" style="background:#2ecc71; width:80%; font-size:18px; margin-top:10px;" onclick="confirmAndPlay()">▶ PLAY (መጫወት ጀምር)</button>
-        </div>
-    </div>
-
-    <!-- 3. Active Game Screen -->
-    <div id="game-section" class="section">
-        <h3>የሚጠራው ቁጥር፦</h3>
-        <div class="called-number" id="current-call">--</div>
-        <div class="bingo-board" id="game-board"></div>
-        <button class="btn" style="background:#e74c3c; color:#fff; padding:12px 30px; font-size:18px;" onclick="claimBingo()"> BINGO! </button>
-        <div style="font-size:13px; color:#aaa; margin-top:10px;">የተጠሩ ቁጥሮች፦ <br><span id="call-history"></span></div>
-    </div>
-
-    <!-- Deposit Modal (CBE Birr & Telebirr) -->
-    <div class="modal" id="wallet-modal">
-        <div class="modal-content">
-            <h3>ብር ማስገቢያ (Deposit)</h3>
-            <select id="payment-method">
-                <option value="cbe">CBE Birr (0942077115)</option>
-                <option value="telebirr">Telebirr (0942077115)</option>
-            </select>
-            <p style="font-size:12px; color:#ffca28;">በተመረጠው አካውንት ብር ካስገቡ በኋላ የ transaction/FT ቁጥር ያስገቡ፦</p>
-            <input type="text" id="ft-input" placeholder="ምሳሌ፦ FT24100XXXX">
-            <button class="btn" style="width:100%;" onclick="submitFT()">አረጋግጥ (Submit)</button><br><br>
-            <button class="btn" style="background:#e74c3c; color:#fff; width:100%;" onclick="closeWallet()">ዝጋ</button>
-        </div>
-    </div>
-
-    <!-- Support Modal -->
-    <div class="modal" id="support-modal">
-        <div class="modal-content">
-            <h3>የደንበኞች አገልግሎት</h3>
-            <h2 style="color:#ffca28; margin: 15px 0;">0936578024</h2>
-            <a href="tel:0936578024" class="btn" style="display:block; text-decoration:none; margin-bottom:10px;">📞 አሁን ደውል</a>
-            <button class="btn" style="background:#e74c3c; color:#fff; width:100%;" onclick="closeSupport()">ዝጋ</button>
-        </div>
-    </div>
-
-    <div class="bottom-nav">
-        <div class="nav-item" onclick="showSection('home-section')">🏠<br>HOME</div>
-        <div class="nav-item" onclick="openWallet()">👛<br>WALLET</div>
-        <div class="nav-item" onclick="openSupport()">🎧<br>SUPPORT</div>
+    <!-- 3. ADMIN PANEL (ለመንታ ብቻ የሚታይ) -->
+    <div id="admin-section" class="card hidden admin-box">
+        <h2 style="color:#ff9800;">👨‍⚖️ Admin Panel (መንታ)</h2>
+        <h4>የተጫዋቾች አካውንት ላይ ብር ለመሙላት፦</h4>
+        <input type="text" id="target-user" placeholder="የተጫዋች Username">
+        <input type="number" id="deposit-amount" placeholder="የብር መጠን (ETB)">
+        <button onclick="addBalance()">ብር ጫን (Deposit)</button>
+        <hr>
+        <h4>የተጫዋቾች ዝርዝር፦</h4>
+        <div id="user-list" style="text-align:left; font-size:14px;"></div>
+        <button onclick="logout()" style="background:#f44336;">ውጣ (Logout)</button>
     </div>
 
     <script>
-        // የ Render Server URLዎን እዚህ ያስገቡ
         const socket = io("https://bingo-backend-ry2s.onrender.com");
+        let currentUser = null;
 
-        let userBalance = 0.00;
-        let selectedStake = 0;
-        let selectedCartelaId = 3;
+        function register() {
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            if(!u || !p) return alert("እባክዎን Username እና Password ያስገቡ!");
 
-        function showSection(id) {
-            document.querySelectorAll('.section').forEach(s => s.classList.remove('active-section'));
-            document.getElementById(id).classList.add('active-section');
-        }
-
-        function openWallet() { document.getElementById('wallet-modal').style.display = 'flex'; }
-        function closeWallet() { document.getElementById('wallet-modal').style.display = 'none'; }
-        function openSupport() { document.getElementById('support-modal').style.display = 'flex'; }
-        function closeSupport() { document.getElementById('support-modal').style.display = 'none'; }
-
-        function submitFT() {
-            const ft = document.getElementById('ft-input').value;
-            if(ft.length < 5) return alert("እባክዎን ትክክለኛ የ Transaction/FT ቁጥር ያስገቡ!");
-            userBalance += 100;
-            document.getElementById('balance-display').innerText = "ETB " + userBalance.toFixed(2);
-            alert("የ ማስገቢያ ጥያቄዎ ተቀባይነት አግኝቷል! 100 ETB ተጨምሯል።");
-            document.getElementById('ft-input').value = '';
-            closeWallet();
-        }
-
-        function selectStake(stake) {
-            if(userBalance < stake) {
-                alert("በቂ ቀሪ ሂሳብ የሎትም! እባክዎን አስቀድመው ዴፖዚት ያድርጉ።");
-                openWallet();
-                return;
-            }
-            selectedStake = stake;
-            showSection('cartela-section');
-            fetchCartela();
-        }
-
-        // 1 - 200 ካርቴላዎች መፍጠሪያ (ካርቴላ #3 የእርስዎ የተወሰነ ቁጥር ነው)
-        function getCartelaData(id) {
-            if (parseInt(id) === 3) {
-                return [
-                    [2, 17, 35, 47, 65],
-                    [3, 18, 45, 60, 75],
-                    [9, 20, "FREE", 59, 61],
-                    [7, 30, 38, 51, 68],
-                    [8, 19, 40, 58, 70]
-                ];
-            }
-
-            let seed = id * 9999;
-            function pseudoRandom() {
-                let x = Math.sin(seed++) * 10000;
-                return x - Math.floor(x);
-            }
-            function getCol(min, max, count) {
-                let nums = [];
-                while(nums.length < count) {
-                    let r = Math.floor(pseudoRandom() * (max - min + 1)) + min;
-                    if(!nums.includes(r)) nums.push(r);
-                }
-                return nums;
-            }
-
-            let b = getCol(1, 15, 5), i = getCol(16, 30, 5), n = getCol(31, 45, 4), g = getCol(46, 60, 5), o = getCol(61, 75, 5);
-            return [
-                [b[0], i[0], n[0], g[0], o[0]],
-                [b[1], i[1], n[1], g[1], o[1]],
-                [b[2], i[2], "FREE", g[2], o[2]],
-                [b[3], i[3], n[2], g[3], o[3]],
-                [b[4], i[4], n[3], g[4], o[4]]
-            ];
-        }
-
-        function fetchCartela() {
-            let id = parseInt(document.getElementById('card-num-input').value);
-            if (!id || id < 1 || id > 200) return alert("እባክዎን ከ 1 እስከ 200 ያለ ቁጥር ያስገቡ!");
-            
-            selectedCartelaId = id;
-            document.getElementById('cartela-title').innerText = "ካርቴላ #" + id;
-            const board = document.getElementById('board');
-            board.innerHTML = '';
-            
-            ['B','I','N','G','O'].forEach(h => board.innerHTML += `<div class="cell header">${h}</div>`);
-            getCartelaData(id).forEach(row => {
-                row.forEach(val => {
-                    let isFree = val === "FREE" ? "free" : "";
-                    board.innerHTML += `<div class="cell ${isFree}">${val}</div>`;
-                });
-            });
-        }
-
-        function confirmAndPlay() {
-            userBalance -= selectedStake;
-            document.getElementById('balance-display').innerText = "ETB " + userBalance.toFixed(2);
-            showSection('game-section');
-
-            const gBoard = document.getElementById('game-board');
-            gBoard.innerHTML = '';
-            ['B','I','N','G','O'].forEach(h => gBoard.innerHTML += `<div class="cell header">${h}</div>`);
-            
-            getCartelaData(selectedCartelaId).forEach((row, rIdx) => {
-                row.forEach((val, cIdx) => {
-                    let isFree = val === "FREE" ? "marked free" : "";
-                    gBoard.innerHTML += `<div class="cell ${isFree}" data-val="${val}">${val}</div>`;
-                });
-            });
-
-            socket.emit('join_room', { stake: selectedStake, cartelaId: selectedCartelaId, userId: 'user_1' });
-        }
-
-        socket.on('new_number', (data) => {
-            document.getElementById('current-call').innerText = data.number;
-            document.getElementById('call-history').innerText = data.history.join(', ');
-
-            document.querySelectorAll('#game-board .cell').forEach(cell => {
-                if (cell.getAttribute('data-val') == data.number) {
-                    cell.classList.add('marked');
+            socket.emit('register', { username: u, password: p }, (res) => {
+                if(res.success) {
+                    alert("አካውንትዎ ተፈጥሯል! አሁን መግባት ይችላሉ።");
+                } else {
+                    alert(res.message);
                 }
             });
-        });
-
-        function claimBingo() {
-            socket.emit('claim_bingo', { stake: selectedStake, cartelaId: selectedCartelaId });
         }
 
-        socket.on('game_over', (data) => {
-            alert(data.message);
-            showSection('home-section');
+        function login() {
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+
+            socket.emit('login', { username: u, password: p }, (res) => {
+                if(res.success) {
+                    currentUser = res.user;
+                    document.getElementById('auth-section').classList.add('hidden');
+
+                    if(currentUser.role === 'admin') {
+                        document.getElementById('admin-section').classList.remove('hidden');
+                        loadAdminData();
+                    } else {
+                        document.getElementById('player-section').classList.remove('hidden');
+                        document.getElementById('welcome-msg').innerText = "እንኳን ደህና መጡ " + currentUser.username;
+                        document.getElementById('user-balance').innerText = currentUser.balance;
+                    }
+                } else {
+                    alert(res.message);
+                }
+            });
+        }
+
+        function playGame(stake) {
+            socket.emit('join_game', { username: currentUser.username, stake }, (res) => {
+                if(res.success) {
+                    currentUser.balance = res.newBalance;
+                    document.getElementById('user-balance').innerText = currentUser.balance;
+                    alert(stake + " ብር ተቆርጦ ወደ ጨዋታ ተቀላቅለዋል!");
+                } else {
+                    alert(res.message);
+                }
+            });
+        }
+
+        // Admin Function
+        function addBalance() {
+            const username = document.getElementById('target-user').value;
+            const amount = document.getElementById('deposit-amount').value;
+            if(!username || !amount) return alert("መረጃዎችን በትክክል ያስገቡ!");
+
+            socket.emit('admin_add_balance', { username, amount });
+            alert(username + " ላይ " + amount + " ETB ተጨምሯል!");
+        }
+
+        function loadAdminData() {
+            socket.emit('get_all_users', (users) => {
+                let html = "";
+                for(let u in users) {
+                    html += `<p>👤 <b>${u}</b> - Balance: ${users[u].balance} ETB (${users[u].role})</p>`;
+                }
+                document.getElementById('user-list').innerHTML = html;
+            });
+        }
+
+        socket.on('balance_updated', (data) => {
+            if(currentUser && currentUser.username === data.username) {
+                currentUser.balance = data.newBalance;
+                document.getElementById('user-balance').innerText = data.newBalance;
+            }
+            if(currentUser && currentUser.role === 'admin') {
+                loadAdminData();
+            }
         });
+
+        function logout() {
+            location.reload();
+        }
     </script>
 </body>
 </html>
